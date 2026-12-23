@@ -59,24 +59,8 @@
     if (e.pointerType !== 'mouse') return;
     cursor.x = e.clientX; cursor.y = e.clientY;
     if (calm) paint();
-    else $('#monitor').style.transform =
-      `perspective(1100px) rotateY(${(cursor.x / W - .5) * 7}deg) rotateX(${(.5 - cursor.y / H) * 4}deg)`;
   });
-  document.documentElement.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; $('#monitor').style.transform = ''; if (calm) paint(); });
-
-  // ---- Headings decode themselves when they appear ----
-  function decode(el) {
-    const text = el.textContent, junk = '01<>/#$%&*+=?ABCDEF';
-    if (calm) return;
-    el.setAttribute('aria-label', text);
-    let n = 0;
-    const step = setInterval(() => {
-      n += text.length / 18;
-      const done = n >= text.length;
-      el.textContent = done ? text : [...text].map((c, i) => i < n || c === ' ' ? c : junk[Math.random() * junk.length | 0]).join('');
-      if (done) { clearInterval(step); el.removeAttribute('aria-label'); }
-    }, 40);
-  }
+  document.documentElement.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; if (calm) paint(); });
 
   // ---- Typed role ----
   const roles = ['incident response', 'digital forensics', 'log analysis'];
@@ -105,12 +89,12 @@
     if (!e.isIntersecting) return;
     revealer.unobserve(e.target);
     e.target.classList.add('in');
-    if (e.target.matches('h2')) decode(e.target);
   }), { threshold: .12 });
   reveal.forEach(el => revealer.observe(el));
 
   // ---- Progress bar, menu state, experience line ----
   const links = $$('.nav a[href^="#"]:not(.logo)'), parts = links.map(a => $(a.getAttribute('href'))), xp = $('#xp');
+  const places = $$('main section[id], footer');
   let queued = false;
   function scrolled() {
     queued = false;
@@ -120,7 +104,10 @@
     parts.forEach((p, i) => { if (p.getBoundingClientRect().top < innerHeight * .4) now = i; });
     if (y >= max - 4 && y > 0) now = parts.length - 1;
     links.forEach((a, i) => a.classList.toggle('now', i === now));
-    $('#here').textContent = '~/' + (now < 0 ? 'home' : links[now].hash.slice(1));
+    let here = 'home';
+    places.forEach(p => { if (p.getBoundingClientRect().top < innerHeight * .4) here = p.id; });
+    if (y >= max - 4 && y > 0) here = 'contact';
+    $('#here').textContent = '~/' + here;
     $('#pct').textContent = Math.round(max > 0 ? y / max * 100 : 0) + '%';
     const line = innerHeight * .65, b = xp.getBoundingClientRect();
     xp.style.setProperty('--p', Math.max(0, Math.min(1, (line - b.top - 10) / (b.height - 10))));
@@ -180,7 +167,6 @@
   });
   $$('.cmds button').forEach(b => b.addEventListener('click', () => exec(b.textContent)));
   exec('whoami');
-  decode($('h1'));
 
   // ---- Copy email ----
   $('#copy').addEventListener('click', async e => {

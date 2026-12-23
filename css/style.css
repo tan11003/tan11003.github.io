@@ -7,10 +7,10 @@
 *{box-sizing:border-box;min-width:0}
 html{background:var(--bg);scroll-behavior:smooth;scroll-padding-top:56px}
 body{margin:0;padding-bottom:30px;color:var(--ink);font:400 15.5px/1.7 "JetBrains Mono",Consolas,ui-monospace,monospace;overflow-x:clip}
-body::after{content:"";position:fixed;inset:0;z-index:40;pointer-events:none;background:repeating-linear-gradient(transparent 0 2px,#0000002b 2px 3px)}
 header,section,footer{position:relative;padding:clamp(36px,4.5vw,64px) max(5vw,16px)}
-header>*,section>*,footer>*{max-width:1240px;margin-inline:auto}
 h1,h2,h3,p,ul,dl,dd{margin:0}ul{padding:0;list-style:none}
+/* Must stay after the reset above, or wide screens lose the centring */
+header>*,section>*,footer>*{max-width:1240px;margin-inline:auto}
 h1,h2,h3{font-weight:700;line-height:1.2;text-wrap:balance}
 h1{font-size:clamp(34px,4.6vw,52px);letter-spacing:-.02em;color:#fff;text-shadow:0 0 22px #7ccbffb0}
 h2{font-size:clamp(22px,2.3vw,28px);color:#fff}h2::before{content:"tan@soc:~$ ";content:"tan@soc:~$ " / "";color:var(--hot);text-shadow:var(--glow)}
@@ -34,7 +34,7 @@ p{max-width:74ch}a{color:var(--hot);text-underline-offset:4px}
 .nav a:not(.logo)::before{content:"./";content:"./" / "";color:var(--hot)}
 .nav a:not(.logo):hover,.nav a.now{color:var(--hot);text-shadow:var(--glow)}
 .nav .logo{margin-inline-end:auto;font-weight:700;font-size:17px;white-space:nowrap}.nav .logo::after{content:"_";color:var(--hot);animation:blink 1s steps(2) infinite}
-#status{position:fixed;inset:auto 0 0;z-index:20;display:flex;gap:18px;height:28px;padding:0 max(5vw,16px);align-items:center;background:var(--hot);color:#03101c;font-weight:500;font-size:13px;white-space:nowrap}
+#status{position:fixed;inset:auto 0 0;z-index:20;display:flex;gap:18px;height:28px;padding:0 max(5vw,16px,50% - 620px);align-items:center;background:var(--hot);color:#03101c;font-weight:500;font-size:13px;white-space:nowrap}
 #status #clock{margin-inline-start:auto}
 
 /* ---------- Hero ---------- */
@@ -51,13 +51,11 @@ header{padding-top:84px}
 .act a{display:inline-flex;align-items:center;min-height:46px;padding:0 18px;border:1px solid var(--hot);background:var(--win);font-weight:700;font-size:14.5px;text-decoration:none;transition:box-shadow .2s,background .2s,color .2s}
 .act a:first-child,.act a:hover{background:var(--hot);color:#03101c}.act a:hover{box-shadow:0 0 26px #7ccbff99}
 .hero svg{display:block;width:100%;height:auto;font:500 13px "JetBrains Mono",Consolas,monospace;filter:drop-shadow(0 0 18px #7ccbff33)}
-h1{animation:glitch 7s 2s infinite}
 #attack{stroke-dasharray:1;animation:draw 9s linear infinite}
 .hop{transform-box:fill-box;transform-origin:50% 20%;animation:hop1 9s infinite}
 .hop:nth-of-type(2){animation-name:hop2}.hop:nth-of-type(3){animation-name:hop3}.hop:nth-of-type(4){animation-name:hop4}
 #scan{opacity:.8;animation:scan 9s linear infinite}
 @keyframes blink{50%{opacity:0}}
-@keyframes glitch{0%,93%,100%{transform:none;text-shadow:0 0 22px #7ccbffb0}94%{transform:translateX(-3px);text-shadow:4px 0 #ff6b4acc,-4px 0 #7ccbffcc}96%{transform:translateX(3px) skewX(-6deg);text-shadow:-4px 0 #ff6b4acc,4px 0 #7ccbffcc}98%{transform:translateX(-1px);text-shadow:2px 0 #ff6b4acc,-2px 0 #7ccbffcc}}
 @keyframes draw{0%{stroke-dashoffset:1}50%,94%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
 @keyframes scan{0%{transform:none;opacity:.65}50%{transform:translateX(549px);opacity:.65}54%,100%{transform:translateX(549px);opacity:0}}
 @keyframes hop1{0%,1%{opacity:0;transform:scale(.3)}5%,94%{opacity:1;transform:none}100%{opacity:0}}
@@ -72,7 +70,7 @@ h1{animation:glitch 7s 2s infinite}
 /* ---------- About, education, contact ---------- */
 .about{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:24px;margin-top:24px}
 .txt{padding:18px 20px 22px}.txt p+p{margin-top:16px}
-dl{padding:8px 20px}dl div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;padding:10px 0}dl div+div{border-top:1px dashed var(--rule)}dt{color:var(--hot)}dd{overflow-wrap:anywhere}
+dl{padding:8px 20px}dl div{display:grid;grid-template-columns:100px minmax(0,1fr);gap:12px;padding:10px 0;align-items:baseline}dl div+div{border-top:1px dashed var(--rule)}dt{color:var(--hot)}dd{overflow-wrap:anywhere}
 .edu,.con{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:32px 24px}.edu .win{margin-top:20px}.con p{margin-top:12px}
 
 /* ---------- Skills ---------- */
