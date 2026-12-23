@@ -6,4 +6,4 @@ Live site: https://tan11003.github.io
 
 Plain HTML, CSS and JavaScript with no build step. Open `index.html` to view it locally.
 
-Font: JetBrains Mono, under the SIL Open Font License (see `assets/fonts`).
+Fonts: Red Hat Display, Red Hat Text and JetBrains Mono, under the SIL Open Font License (see `assets/fonts`).

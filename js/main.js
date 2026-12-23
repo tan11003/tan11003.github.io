@@ -1,144 +1,44 @@
-// Effects for the portfolio. No libraries, no network requests.
+// Behaviour for the portfolio. No libraries, no network requests.
 (() => {
   const $ = (s, r = document) => r.querySelector(s);
   const $$ = (s, r = document) => [...r.querySelectorAll(s)];
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const mouse = matchMedia('(hover: hover)').matches;
 
-  // ---- Falling hex behind the whole page, brightest beside the introduction. The bytes spell the text below; near the cursor they turn into letters ----
-  const canvas = $('#net'), ctx = canvas.getContext('2d'), hero = $('header');
-  const secret = 'HUYNH TRAN NHAT TAN * BLUE TEAM * DFIR * ';
-  const CW = 34, CH = 22, TRAIL = 16;
-  let W, H, cols = [], frame = 0, last = 0;
-  const cursor = { x: -999, y: -999 };
-  function size() {
-    const d = Math.min(devicePixelRatio || 1, 2);
-    const w = document.documentElement.clientWidth, h = innerHeight;
-    if (w === W && h <= H) return;                 // ignore the phone address bar sliding
-    W = w; H = h;
-    canvas.style.height = H + 'px';
-    canvas.width = W * d; canvas.height = H * d;
-    ctx.setTransform(d, 0, 0, d, 0, 0);
-    const rows = Math.ceil(H / CH) + TRAIL;
-    cols = Array.from({ length: Math.ceil(W / CW) }, () => ({
-      y: Math.random() * rows, v: .12 + Math.random() * .22, s: Math.floor(Math.random() * secret.length)
-    }));
-    paint();
-  }
-  function paint() {
-    ctx.clearRect(0, 0, W, H);
-    const top = Math.max(0, 1 - scrollY / (hero.clientHeight * .8));   // 1 at the top of the page
-    ctx.font = '500 14px "JetBrains Mono", Consolas, monospace';
-    cols.forEach((c, i) => {
-      const x = i * CW + 6, head = Math.floor(c.y);
-      const side = x < W * .04 || x > W * .96;
-      const dim = .13 + (side ? .4 : W > 900 && x > W * .48 ? .5 * top : 0);   // stay quiet behind the text
-      for (let k = 0; k < TRAIL; k++) {
-        const row = head - k, y = row * CH;
-        if (row < 0 || y > H + CH) continue;
-        const ch = secret[(row + c.s) % secret.length];
-        const near = Math.hypot(x + 8 - cursor.x, y - 5 - cursor.y) < 110;
-        ctx.fillStyle = near ? '#ffffff' : `rgba(124,199,255,${(1 - k / TRAIL) * dim})`;
-        ctx.fillText(near ? ch : ch.charCodeAt(0).toString(16).toUpperCase(), x, y);
-      }
-    });
-  }
-  function tick(now) {
-    frame = 0;
-    if (now - last > 40) {
-      last = now;
-      for (const c of cols) { c.y += c.v; if ((c.y - TRAIL) * CH > H) c.y = -Math.random() * 8; }
-      paint();
-    }
-    run();
-  }
-  function run() { if (!calm && !frame) frame = requestAnimationFrame(tick); }
-  addEventListener('resize', size); size(); run();
-  document.fonts.ready.then(paint);
-  addEventListener('pointermove', e => {
-    if (e.pointerType !== 'mouse') return;
-    cursor.x = e.clientX; cursor.y = e.clientY;
-    if (calm) paint();
-  });
-  document.documentElement.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; if (calm) paint(); });
-
-  // ---- Typed role ----
-  const roles = ['incident response', 'digital forensics', 'log analysis'];
-  if (!calm) {
-    const el = $('#typed');
-    let r = 0, n = roles[0].length, back = true;
-    const type = () => {
-      n += back ? -1 : 1;
-      el.textContent = roles[r].slice(0, n) || '\u200b';
-      let wait = back ? 35 : 75;
-      if (back && n === 0) { back = false; r = (r + 1) % roles.length; }
-      else if (!back && n === roles[r].length) { back = true; wait = 2200; }
-      setTimeout(type, wait);
-    };
-    setTimeout(type, 2200);
-  }
-
-  // ---- Reveal on scroll ----
-  const reveal = $$('main h2, .about>*, .skills li, .belt, .xp>li, .tw>*, .edu .win, .con>*');
-  reveal.forEach(el => {
-    el.classList.add('rv');
-    const i = [...el.parentNode.children].indexOf(el);
-    if (el.matches('.skills li')) el.style.setProperty('--d', (i % 3) * .1 + 's');
-  });
+  // ---- Gentle entrance. Everything is shown after 3 seconds in any case ----
+  const reveal = $$('.card, .job, .tools>div');
+  const show = el => el.classList.add('in');
   const revealer = new IntersectionObserver(list => list.forEach(e => {
-    if (!e.isIntersecting) return;
-    revealer.unobserve(e.target);
-    e.target.classList.add('in');
-  }), { threshold: .12 });
-  reveal.forEach(el => revealer.observe(el));
+    if (e.isIntersecting) { revealer.unobserve(e.target); show(e.target); }
+  }), { rootMargin: '0px 0px 80px' });
+  reveal.forEach(el => { el.classList.add('rv'); revealer.observe(el); });
+  setTimeout(() => reveal.forEach(show), 3000);
 
-  // ---- Progress bar, menu state, experience line ----
-  const links = $$('.nav a[href^="#"]:not(.logo)'), parts = links.map(a => $(a.getAttribute('href'))), xp = $('#xp');
-  const places = $$('main section[id], footer');
+  // ---- Underline the menu entry of the section in view ----
+  const links = $$('nav a:not(.logo)'), parts = links.map(a => $(a.hash));
   let queued = false;
-  function scrolled() {
+  function mark() {
     queued = false;
-    const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
-    $('#progress').style.transform = `scaleX(${max > 0 ? y / max : 0})`;
     let now = -1;
     parts.forEach((p, i) => { if (p.getBoundingClientRect().top < innerHeight * .4) now = i; });
-    if (y >= max - 4 && y > 0) now = parts.length - 1;
+    if (scrollY > 0 && scrollY >= document.documentElement.scrollHeight - innerHeight - 4) now = parts.length - 1;
     links.forEach((a, i) => a.classList.toggle('now', i === now));
-    let here = 'home';
-    places.forEach(p => { if (p.getBoundingClientRect().top < innerHeight * .4) here = p.id; });
-    if (y >= max - 4 && y > 0) here = 'contact';
-    $('#here').textContent = '~/' + here;
-    $('#pct').textContent = Math.round(max > 0 ? y / max * 100 : 0) + '%';
-    const line = innerHeight * .65, b = xp.getBoundingClientRect();
-    xp.style.setProperty('--p', Math.max(0, Math.min(1, (line - b.top - 10) / (b.height - 10))));
-    [...xp.children].forEach(li => li.classList.toggle('hit', li.getBoundingClientRect().top + 16 < line));
   }
-  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };
-  addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); scrolled();
-
-  // ---- Clock in the status line ----
-  const clock = () => { $('#clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; };
-  clock(); setInterval(clock, 1000);
-
-  // ---- Skill cards: light follows the cursor ----
-  if (mouse) $$('.skills li').forEach(c => c.addEventListener('pointermove', e => {
-    const b = c.getBoundingClientRect();
-    c.style.setProperty('--x', e.clientX - b.left + 'px'); c.style.setProperty('--y', e.clientY - b.top + 'px');
-  }));
+  const queue = () => { if (!queued) { queued = true; requestAnimationFrame(mark); } };
+  addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); mark();
 
   // ---- Terminal: answers come from the page itself, so edits stay in one place ----
   const out = $('#out'), input = $('#cmd'), past = [];
   let at = 0, job = 0;
   const fullName = $('h1').textContent;
-  const texts = s => $$(s).map(e => e.textContent.trim());
+  const texts = (s, r) => $$(s, r).map(e => e.textContent.trim());
   const commands = {
     help: () => ['Commands: ' + Object.keys(commands).join(', ') + ', clear'],
     whoami: () => [fullName, ...$$('.about dl>div').map(d => d.children[0].textContent + ': ' + d.children[1].textContent)],
-    skills: () => texts('#sk h3').map(t => '+ ' + t),
-    experience: () => $$('#xp>li').flatMap(li => [$('h3', li).textContent, '  ' + $('span', li).innerHTML.split('<br>').join(', ')]),
-    certs: () => $$('#certs>div').map(d => d.children[1].textContent + ', ' + d.children[0].textContent),
+    skills: () => $$('#sk>li').map(li => $('h3', li).textContent + ': ' + texts('li', li).join(', ')),
+    experience: () => $$('#xp>li').flatMap(li => [$('h3', li).textContent, '  ' + $('.pos', li).textContent + ', ' + $('.when', li).textContent]),
+    certs: () => [$('#cert h3').textContent + ' (' + $('#cert b').textContent + '), ' + $('#cert p').textContent],
     hunt: () => ['Demo with made-up events', '02:10:04  logon      failed x 24', '02:14:51  logon      success, same source', '02:15:30  process    encoded PowerShell', '02:16:02  task       new scheduled task', '! Pattern: brute force, then persistence', 'Next: isolate the host, keep the memory, reset the account'],
-    contact: () => [$('#ct a').textContent]
+    contact: () => [$('#email').textContent]
   };
   function add(text, cls) {
     const p = document.createElement('p');
@@ -171,8 +71,8 @@
   // ---- Copy email ----
   $('#copy').addEventListener('click', async e => {
     const b = e.currentTarget;
-    try { await navigator.clipboard.writeText($('#ct a').textContent); b.textContent = 'Copied'; }
-    catch { getSelection().selectAllChildren($('#ct a')); b.textContent = 'Press Ctrl+C'; }
-    setTimeout(() => { b.textContent = 'Copy'; }, 2000);
+    try { await navigator.clipboard.writeText($('#email').textContent); b.textContent = 'Copied'; }
+    catch { getSelection().selectAllChildren($('#email')); b.textContent = 'Press Ctrl+C'; }
+    setTimeout(() => { b.textContent = 'Copy email'; }, 2000);
   });
 })();
