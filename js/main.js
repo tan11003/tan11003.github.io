@@ -5,15 +5,18 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mouse = matchMedia('(hover: hover)').matches;
 
-  // ---- Falling hex behind the hero. The bytes spell the text below; near the cursor they turn into letters ----
+  // ---- Falling hex behind the whole page, brightest beside the introduction. The bytes spell the text below; near the cursor they turn into letters ----
   const canvas = $('#net'), ctx = canvas.getContext('2d'), hero = $('header');
   const secret = 'HUYNH TRAN NHAT TAN * BLUE TEAM * DFIR * ';
   const CW = 34, CH = 22, TRAIL = 16;
-  let W, H, cols = [], visible = true, frame = 0, last = 0;
+  let W, H, cols = [], frame = 0, last = 0;
   const cursor = { x: -999, y: -999 };
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2);
-    W = hero.clientWidth; H = hero.clientHeight;
+    const w = document.documentElement.clientWidth, h = innerHeight;
+    if (w === W && h <= H) return;                 // ignore the phone address bar sliding
+    W = w; H = h;
+    canvas.style.height = H + 'px';
     canvas.width = W * d; canvas.height = H * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
     const rows = Math.ceil(H / CH) + TRAIL;
@@ -24,10 +27,12 @@
   }
   function paint() {
     ctx.clearRect(0, 0, W, H);
+    const top = Math.max(0, 1 - scrollY / (hero.clientHeight * .8));   // 1 at the top of the page
     ctx.font = '500 14px "JetBrains Mono", Consolas, monospace';
     cols.forEach((c, i) => {
       const x = i * CW + 6, head = Math.floor(c.y);
-      const dim = W < 700 || x < W * .48 ? .13 : .6;   // stay quiet behind the text
+      const side = x < W * .04 || x > W * .96;
+      const dim = .13 + (side ? .4 : W > 900 && x > W * .48 ? .5 * top : 0);   // stay quiet behind the text
       for (let k = 0; k < TRAIL; k++) {
         const row = head - k, y = row * CH;
         if (row < 0 || y > H + CH) continue;
@@ -47,18 +52,17 @@
     }
     run();
   }
-  function run() { if (visible && !calm && !frame) frame = requestAnimationFrame(tick); }
-  new ResizeObserver(size).observe(hero);
-  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(hero);
-  hero.addEventListener('pointermove', e => {
+  function run() { if (!calm && !frame) frame = requestAnimationFrame(tick); }
+  addEventListener('resize', size); size(); run();
+  document.fonts.ready.then(paint);
+  addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return;
-    const b = hero.getBoundingClientRect();
-    cursor.x = e.clientX - b.left; cursor.y = e.clientY - b.top;
+    cursor.x = e.clientX; cursor.y = e.clientY;
     if (calm) paint();
     else $('#monitor').style.transform =
       `perspective(1100px) rotateY(${(cursor.x / W - .5) * 7}deg) rotateX(${(.5 - cursor.y / H) * 4}deg)`;
   });
-  hero.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; $('#monitor').style.transform = ''; if (calm) paint(); });
+  document.documentElement.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; $('#monitor').style.transform = ''; if (calm) paint(); });
 
   // ---- Headings decode themselves when they appear ----
   function decode(el) {
@@ -91,7 +95,7 @@
   }
 
   // ---- Reveal on scroll ----
-  const reveal = $$('main h2, .about p, .about dl, .skills li, .belt, .xp>li, .tw>*, .edu dl, .con>*');
+  const reveal = $$('main h2, .about>*, .skills li, .belt, .xp>li, .tw>*, .edu .win, .con>*');
   reveal.forEach(el => {
     el.classList.add('rv');
     const i = [...el.parentNode.children].indexOf(el);
@@ -112,17 +116,22 @@
     queued = false;
     const y = scrollY, max = document.documentElement.scrollHeight - innerHeight;
     $('#progress').style.transform = `scaleX(${max > 0 ? y / max : 0})`;
-    $('.nav').classList.toggle('on', y > 20);
     let now = -1;
     parts.forEach((p, i) => { if (p.getBoundingClientRect().top < innerHeight * .4) now = i; });
     if (y >= max - 4 && y > 0) now = parts.length - 1;
     links.forEach((a, i) => a.classList.toggle('now', i === now));
+    $('#here').textContent = '~/' + (now < 0 ? 'home' : links[now].hash.slice(1));
+    $('#pct').textContent = Math.round(max > 0 ? y / max * 100 : 0) + '%';
     const line = innerHeight * .65, b = xp.getBoundingClientRect();
-    xp.style.setProperty('--p', Math.max(0, Math.min(1, (line - b.top - 36) / (b.height - 72))));
-    [...xp.children].forEach(li => li.classList.toggle('hit', li.getBoundingClientRect().top + 40 < line));
+    xp.style.setProperty('--p', Math.max(0, Math.min(1, (line - b.top - 10) / (b.height - 10))));
+    [...xp.children].forEach(li => li.classList.toggle('hit', li.getBoundingClientRect().top + 16 < line));
   }
   const queue = () => { if (!queued) { queued = true; requestAnimationFrame(scrolled); } };
   addEventListener('scroll', queue, { passive: true }); addEventListener('resize', queue); scrolled();
+
+  // ---- Clock in the status line ----
+  const clock = () => { $('#clock').textContent = new Date().toISOString().slice(11, 19) + ' UTC'; };
+  clock(); setInterval(clock, 1000);
 
   // ---- Skill cards: light follows the cursor ----
   if (mouse) $$('.skills li').forEach(c => c.addEventListener('pointermove', e => {
