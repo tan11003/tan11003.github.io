@@ -5,67 +5,74 @@
   const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
   const mouse = matchMedia('(hover: hover)').matches;
 
-  // ---- Moving network behind the hero, with packets between nodes ----
+  // ---- Falling hex behind the hero. The bytes spell the text below; near the cursor they turn into letters ----
   const canvas = $('#net'), ctx = canvas.getContext('2d'), hero = $('header');
-  let W, H, nodes = [], visible = true, frame = 0;
+  const secret = 'HUYNH TRAN NHAT TAN * BLUE TEAM * DFIR * ';
+  const CW = 34, CH = 22, TRAIL = 16;
+  let W, H, cols = [], visible = true, frame = 0, last = 0;
   const cursor = { x: -999, y: -999 };
   function size() {
     const d = Math.min(devicePixelRatio || 1, 2);
     W = hero.clientWidth; H = hero.clientHeight;
     canvas.width = W * d; canvas.height = H * d;
     ctx.setTransform(d, 0, 0, d, 0, 0);
-    const n = Math.min(70, Math.round(W * H / 14000));
-    nodes = Array.from({ length: n }, () => ({
-      x: Math.random() * W, y: Math.random() * H,
-      vx: (Math.random() - .5) * .45, vy: (Math.random() - .5) * .45,
-      r: 2 + Math.random() * 2.5, t: Math.random()
+    const rows = Math.ceil(H / CH) + TRAIL;
+    cols = Array.from({ length: Math.ceil(W / CW) }, () => ({
+      y: Math.random() * rows, v: .12 + Math.random() * .22, s: Math.floor(Math.random() * secret.length)
     }));
     paint();
   }
   function paint() {
     ctx.clearRect(0, 0, W, H);
-    for (let i = 0; i < nodes.length; i++) {
-      const a = nodes[i];
-      for (let j = i + 1; j < nodes.length; j++) {
-        const b = nodes[j], d = Math.hypot(a.x - b.x, a.y - b.y);
-        if (d > 130) continue;
-        ctx.strokeStyle = `rgba(18,104,184,${(1 - d / 130) * .4})`;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
-        if ((i + j) % 9 === 0) {
-          ctx.fillStyle = '#f0603f';
-          ctx.beginPath(); ctx.arc(a.x + (b.x - a.x) * a.t, a.y + (b.y - a.y) * a.t, 2.6, 0, 7); ctx.fill();
-        }
+    ctx.font = '500 14px "JetBrains Mono", Consolas, monospace';
+    cols.forEach((c, i) => {
+      const x = i * CW + 6, head = Math.floor(c.y);
+      const dim = W < 700 || x < W * .48 ? .13 : .6;   // stay quiet behind the text
+      for (let k = 0; k < TRAIL; k++) {
+        const row = head - k, y = row * CH;
+        if (row < 0 || y > H + CH) continue;
+        const ch = secret[(row + c.s) % secret.length];
+        const near = Math.hypot(x + 8 - cursor.x, y - 5 - cursor.y) < 110;
+        ctx.fillStyle = near ? '#ffffff' : `rgba(124,199,255,${(1 - k / TRAIL) * dim})`;
+        ctx.fillText(near ? ch : ch.charCodeAt(0).toString(16).toUpperCase(), x, y);
       }
-      const m = Math.hypot(a.x - cursor.x, a.y - cursor.y);
-      if (m < 170) {
-        ctx.strokeStyle = `rgba(240,96,63,${1 - m / 170})`;
-        ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(cursor.x, cursor.y); ctx.stroke();
-      }
-      ctx.fillStyle = 'rgba(18,104,184,.6)';
-      ctx.beginPath(); ctx.arc(a.x, a.y, a.r, 0, 7); ctx.fill();
-    }
+    });
   }
-  function tick() {
+  function tick(now) {
     frame = 0;
-    for (const a of nodes) {
-      a.x += a.vx; a.y += a.vy; a.t = (a.t + .008) % 1;
-      if (a.x < 0 || a.x > W) a.vx *= -1;
-      if (a.y < 0 || a.y > H) a.vy *= -1;
+    if (now - last > 40) {
+      last = now;
+      for (const c of cols) { c.y += c.v; if ((c.y - TRAIL) * CH > H) c.y = -Math.random() * 8; }
+      paint();
     }
-    paint();
     run();
   }
   function run() { if (visible && !calm && !frame) frame = requestAnimationFrame(tick); }
-  const sizer = new ResizeObserver(size); sizer.observe(hero);
-  const watcher = new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }); watcher.observe(hero);
+  new ResizeObserver(size).observe(hero);
+  new IntersectionObserver(([e]) => { visible = e.isIntersecting; run(); }).observe(hero);
   hero.addEventListener('pointermove', e => {
     if (e.pointerType !== 'mouse') return;
     const b = hero.getBoundingClientRect();
     cursor.x = e.clientX - b.left; cursor.y = e.clientY - b.top;
-    if (!calm) $('#monitor').style.transform =
+    if (calm) paint();
+    else $('#monitor').style.transform =
       `perspective(1100px) rotateY(${(cursor.x / W - .5) * 7}deg) rotateX(${(.5 - cursor.y / H) * 4}deg)`;
   });
-  hero.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; $('#monitor').style.transform = ''; });
+  hero.addEventListener('pointerleave', () => { cursor.x = cursor.y = -999; $('#monitor').style.transform = ''; if (calm) paint(); });
+
+  // ---- Headings decode themselves when they appear ----
+  function decode(el) {
+    const text = el.textContent, junk = '01<>/#$%&*+=?ABCDEF';
+    if (calm) return;
+    el.setAttribute('aria-label', text);
+    let n = 0;
+    const step = setInterval(() => {
+      n += text.length / 18;
+      const done = n >= text.length;
+      el.textContent = done ? text : [...text].map((c, i) => i < n || c === ' ' ? c : junk[Math.random() * junk.length | 0]).join('');
+      if (done) { clearInterval(step); el.removeAttribute('aria-label'); }
+    }, 40);
+  }
 
   // ---- Typed role ----
   const roles = ['incident response', 'digital forensics', 'log analysis'];
@@ -94,6 +101,7 @@
     if (!e.isIntersecting) return;
     revealer.unobserve(e.target);
     e.target.classList.add('in');
+    if (e.target.matches('h2')) decode(e.target);
   }), { threshold: .12 });
   reveal.forEach(el => revealer.observe(el));
 
@@ -125,10 +133,11 @@
   // ---- Terminal: answers come from the page itself, so edits stay in one place ----
   const out = $('#out'), input = $('#cmd'), past = [];
   let at = 0, job = 0;
+  const fullName = $('h1').textContent;
   const texts = s => $$(s).map(e => e.textContent.trim());
   const commands = {
     help: () => ['Commands: ' + Object.keys(commands).join(', ') + ', clear'],
-    whoami: () => [$('h1').textContent, ...$$('.about dl>div').map(d => d.children[0].textContent + ': ' + d.children[1].textContent)],
+    whoami: () => [fullName, ...$$('.about dl>div').map(d => d.children[0].textContent + ': ' + d.children[1].textContent)],
     skills: () => texts('#sk h3').map(t => '+ ' + t),
     experience: () => $$('#xp>li').flatMap(li => [$('h3', li).textContent, '  ' + $('span', li).innerHTML.split('<br>').join(', ')]),
     certs: () => $$('#certs>div').map(d => d.children[1].textContent + ', ' + d.children[0].textContent),
@@ -162,6 +171,7 @@
   });
   $$('.cmds button').forEach(b => b.addEventListener('click', () => exec(b.textContent)));
   exec('whoami');
+  decode($('h1'));
 
   // ---- Copy email ----
   $('#copy').addEventListener('click', async e => {
